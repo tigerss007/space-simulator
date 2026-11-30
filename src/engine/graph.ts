@@ -23,6 +23,8 @@ export interface Link {
   metric: number // 실제 이동 거리(m). 반경 분석과 거리 가중에 사용
   kind: LinkKind
   verticalId?: string
+  pa?: Vec2 // 수직 링크: 출발 층에서 타는 지점
+  pb?: Vec2 // 수직 링크: 도착 층에서 내리는 지점
 }
 
 export interface Graph {
@@ -194,7 +196,7 @@ export function addVerticalLinks(g: Graph, project: Project): void {
       const dz = Math.abs(fb.elevation - fa.elevation)
       const metric =
         dist(g.nodes[from].mid, ptA) + dist(g.nodes[to].mid, ptB) + travelLength(v.type, dz, dist(ptA, ptB))
-      g.links.push({ from, to, angular, metric, kind, verticalId: v.id })
+      g.links.push({ from, to, angular, metric, kind, verticalId: v.id, pa: ptA, pb: ptB })
     }
 
     if (v.type === 'elevator') {

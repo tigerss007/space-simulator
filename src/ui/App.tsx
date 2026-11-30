@@ -10,6 +10,9 @@ import { UnitTable } from './UnitTable'
 import { Editor2D } from './Editor2D'
 import { Inspector } from './Inspector'
 import { FloorManager } from './FloorManager'
+import { ExternalPanel } from './ExternalPanel'
+import { SimPanel } from './SimPanel'
+import { PlaybackBar } from './PlaybackBar'
 import { NewProjectDialog } from './NewProjectDialog'
 import { ScorePanel } from './ScorePanel'
 import { GradeTable } from './GradeTable'
@@ -152,7 +155,7 @@ function LeftPanel() {
 function RightPanel() {
   const selection = useStore((s) => s.selection)
   const centerMode = useStore((s) => s.centerMode)
-  const [tab, setTab] = useState<'info' | 'edit' | 'vertical' | 'settings' | 'score'>('info')
+  const [tab, setTab] = useState<'info' | 'edit' | 'vertical' | 'external' | 'sim' | 'settings' | 'score'>('info')
   // 2D에서 요소를 선택하면 '편집' 탭으로 이동
   useEffect(() => { if (selection && centerMode !== '3d') setTab('edit') }, [selection, centerMode])
   return (
@@ -161,12 +164,16 @@ function RightPanel() {
         <button className={tab === 'info' ? 'on' : ''} onClick={() => setTab('info')}>정보</button>
         <button className={tab === 'edit' ? 'on' : ''} onClick={() => setTab('edit')}>편집</button>
         <button className={tab === 'vertical' ? 'on' : ''} onClick={() => setTab('vertical')}>수직동선</button>
+        <button className={tab === 'external' ? 'on' : ''} onClick={() => setTab('external')}>외부 요인</button>
+        <button className={tab === 'sim' ? 'on' : ''} onClick={() => setTab('sim')}>시뮬레이션</button>
         <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>분석 설정</button>
         <button className={tab === 'score' ? 'on' : ''} onClick={() => setTab('score')}>점수·등급</button>
       </div>
       {tab === 'info' && <InfoTab />}
       {tab === 'edit' && <Inspector />}
       {tab === 'vertical' && <VerticalEditor />}
+      {tab === 'external' && <ExternalPanel />}
+      {tab === 'sim' && <SimPanel />}
       {tab === 'settings' && <SettingsEditor />}
       {tab === 'score' && <ScorePanel />}
     </aside>
@@ -233,7 +240,7 @@ function InfoTab() {
           <li key={k}><span className="dot sq" style={{ background: c }} />{VERTICAL_LABELS[k]}</li>
         ))}
       </ul>
-      <p className="hint">외부 요인·시뮬레이션 설정은 이후 단계에서 추가됩니다.</p>
+      <p className="hint">외부 요인과 시뮬레이션 설정은 위쪽 '외부 요인', '시뮬레이션' 탭에 있습니다.</p>
     </>
   )
 }
@@ -343,7 +350,7 @@ export function App() {
       <div className="main">
         <LeftPanel />
         <div className="center">
-          {centerMode !== '2d' && <div className="pane"><Viewer3D /></div>}
+          {centerMode !== '2d' && <div className="pane"><Viewer3D /><PlaybackBar /></div>}
           {centerMode !== '3d' && <div className="pane"><Editor2D /></div>}
           <Notice />
           <div className="viewer-hint">{project.meta.site}</div>

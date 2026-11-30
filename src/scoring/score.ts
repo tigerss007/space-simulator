@@ -1,5 +1,6 @@
 import type { Project, Settings, Unit } from '../model/types'
 import type { AnalysisResult } from '../engine/analyze'
+import type { SimResult } from '../sim/simulate'
 
 // ===== 호실 점수·등급·임대료 (docs/SPEC.md 7장) =====
 // 점수 = Σ wi × z(지표i). z는 모든 호실에 대한 표준점수(모집단 표준편차).
@@ -113,7 +114,7 @@ export interface ScoringResult {
 }
 
 export function computeScoring(
-  project: Project, analysis: AnalysisResult, units: Unit[],
+  project: Project, analysis: AnalysisResult, units: Unit[], sim: SimResult | null = null,
 ): ScoringResult {
   const S = project.settings
   const want = String(S.radii.selectedMetric)
@@ -132,7 +133,7 @@ export function computeScoring(
           nach: r.metrics[radiusKey]?.nach ?? null,
           entranceDepth: r.entranceDepth,
           visibility: r.visibility,
-          traffic: null, // Phase 5(유동 시뮬레이션)에서 채워진다
+          traffic: sim && sim.agents > 0 ? (sim.unitTraffic[r.unitId]?.passes ?? 0) : null, // 시뮬레이션 통과 횟수
           floorBonus: S.floorAdjust[u.floorId] ?? 0,
           frontage: u.frontageWidth,
         },

@@ -5,7 +5,7 @@ import { GRADE_COLORS } from './colors'
 import { useScoring } from './useScoring'
 import { HEAT_GRADIENT, METRIC_HELP, METRIC_LABEL, RADIUS_LABEL, fmt, valueRange } from './heat'
 
-const METRICS: HeatMetric[] = ['nain', 'nach', 'depth', 'visibility']
+const METRICS: HeatMetric[] = ['nain', 'nach', 'depth', 'visibility', 'traffic']
 
 // 왼쪽 패널: 분석 보기 모드, 반경 선택, 범례
 export function AnalysisControls() {
@@ -15,11 +15,12 @@ export function AnalysisControls() {
   const status = useStore((s) => s.analysisStatus)
   const err = useStore((s) => s.analysisError)
   const rk = useStore((s) => s.radiusKey)
+  const sim = useStore((s) => s.sim)
   const setRk = useStore((s) => s.setRadiusKey)
   const scoring = useScoring()
   const hm: HeatMetric | null = metric && metric !== 'grade' ? metric : null
   const usesRadius = hm === 'nain' || hm === 'nach'
-  const range = analysis && hm ? valueRange(analysis, hm, rk) : null
+  const range = analysis && hm ? valueRange(analysis, hm, rk, sim) : null
 
   return (
     <>
@@ -27,11 +28,10 @@ export function AnalysisControls() {
       <div className="chips">
         <button className={metric === null ? 'on' : ''} onClick={() => setMetric(null)}>끄기</button>
         {METRICS.map((m) => (
-          <button key={m} className={metric === m ? 'on' : ''} disabled={!analysis} onClick={() => setMetric(m)}>
+          <button key={m} className={metric === m ? 'on' : ''} disabled={!analysis || (m === 'traffic' && !(sim && sim.agents > 0))} onClick={() => setMetric(m)}>
             {METRIC_LABEL[m]}
           </button>
         ))}
-        <button disabled title="Phase 5에서 추가됩니다">통행량</button>
         <button className={metric === 'grade' ? 'on' : ''} disabled={!analysis} onClick={() => setMetric('grade')}>호실 등급</button>
       </div>
       {err && <p className="hint err">분석 오류: {err}</p>}

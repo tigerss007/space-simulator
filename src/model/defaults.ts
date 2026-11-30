@@ -21,8 +21,23 @@ export const defaultSettings = (): Settings => ({
   floorAdjust: {},
   grade: { sMax: 10, aMax: 35, bMax: 70 },
   rent: { baseRentPerM2: 50000, multipliers: { S: 1.5, A: 1.2, B: 1.0, C: 0.7 } },
-  external: { beta: 0.1 },
-  simulation: { seed: 1, agentCount: 500 },
+  external: {
+    beta: 0.1,
+    distanceDecayPerM: 0.003,
+    weights: { residential: 1, commercial: 1, retail: 1, transit: 1, attractor: 1 },
+    commercialPerStore: 60,
+    barrier: { none: 1, 대로: 0.5, 철도: 0.25, 하천: 0.4, 옹벽: 0.3 },
+    retail: { perThousandM2: 40, synergy: 1, cannibal: 0.6, typeCoef: { 대형마트: 1, 백화점: 1.2, 아울렛: 0.9, 복합몰: 1.5 } },
+    transitCapture: 0.02,
+    attractorPerSize: 10,
+    attractorTypeCoef: { 학원가: 1, 학교: 0.8, 병원: 1, 공공시설: 0.6, 공원: 0.5, 업무시설: 1.2 },
+  },
+  simulation: {
+    seed: 1, agentCount: 500, alpha: 0.5, gamma: 1, costOffset: 1, noise: 0.3, impulse: 0.08, anchorBoost: 2,
+    walkSpeed: 1.3, spawnWindowSec: 120,
+    categoryAttraction: { '대형F&B': 3, 키즈: 2.2, 엔터: 2.5, 카페: 1.2, 디저트: 1.1, 편의: 1, 식음: 1.5, 패션: 1.3, 잡화: 1, 병원: 1.2, 학원: 1.1, 서비스: 0.9 },
+    impulseCategories: ['카페', '디저트', '편의'],
+  },
 })
 
 export const emptyExternal = () => ({

@@ -8,8 +8,9 @@ export function useScoring(): ScoringResult | null {
   const project = useStore((s) => s.project)
   const analysis = useStore((s) => s.analysis)
   const scenarioId = useStore((s) => s.scenarioId)
+  const sim = useStore((s) => s.sim)
   return useMemo(
-    () => (analysis ? computeScoring(project, analysis, effectiveUnits(project, scenarioId)) : null),
-    [project, analysis, scenarioId],
+    () => (analysis ? computeScoring(project, analysis, effectiveUnits(project, scenarioId), sim) : null),
+    [project, analysis, scenarioId, sim],
   )
 }

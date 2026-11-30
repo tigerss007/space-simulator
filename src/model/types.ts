@@ -79,6 +79,7 @@ export interface ExternalFactors {
       households: number
       avgPriceIndex: number // 소득 대리지표
       childHouseholdRatio: number
+      directionEntranceId?: string // 이 권역에서 들어오는 출입구 (비우면 주출입구들에 고르게 나눔)
     }[]
   }
   nearbyCommercial: {
@@ -151,8 +152,36 @@ export interface Settings {
   floorAdjust: Record<string, number> // 층 보정값(층 id → 값). 높을수록 유리한 층
   grade: { sMax: number; aMax: number; bMax: number } // 상위 백분율 경계 (10, 35, 70)
   rent: { baseRentPerM2: number; multipliers: { S: number; A: number; B: number; C: number } }
-  external: { beta: number } // 보행분 감쇠 계수
-  simulation: { seed: number; agentCount: number }
+  external: {
+    beta: number // 배후세대 보행분 감쇠 계수 (e^(-β×분))
+    distanceDecayPerM: number // 상권·교통·유인시설 거리 감쇠 (e^(-λ×m))
+    weights: { residential: number; commercial: number; retail: number; transit: number; attractor: number } // 요소별 가중
+    commercialPerStore: number // 상권 점포 1개당 유입 환산
+    barrier: Record<Barrier, number> // 단절 요소별 계수 (1=단절 없음)
+    retail: {
+      perThousandM2: number // 연면적 1,000㎡당 유입 환산
+      synergy: number // 근접일 때 시너지 계수
+      cannibal: number // 중거리일 때 잠식 계수
+      typeCoef: Record<LargeRetailType, number>
+    }
+    transitCapture: number // 지하철 일 승하차 중 이 건물로 오는 비율
+    attractorPerSize: number
+    attractorTypeCoef: Record<AttractorType, number>
+  }
+  simulation: {
+    seed: number
+    agentCount: number
+    alpha: number // 목적지 매력: 면적^α
+    gamma: number // 목적지 선택: 거리비용^γ 로 나눔
+    costOffset: number // (비용 + 이 값)^γ — 0 나눗셈 방지
+    noise: number // 경로 노이즈 크기 (0=최단경로만, 0.3=±30%)
+    impulse: number // 지나가다 들르는 충동 방문 기본 확률
+    anchorBoost: number // 앵커 흡인력 배수
+    walkSpeed: number // 보행 속도(m/s)
+    spawnWindowSec: number // 보행자가 입장하는 시간 폭(초)
+    categoryAttraction: Record<string, number> // 업종 기본 흡인력
+    impulseCategories: string[] // 충동 방문 확률이 2배인 업종
+  }
 }
 
 export interface ScenarioOverrides {

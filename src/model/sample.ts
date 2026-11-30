@@ -103,8 +103,8 @@ export function createSampleProject(): Project {
     external: {
       residential: {
         bands: [
-          { walkMin: 5, households: 1200, avgPriceIndex: 1.1, childHouseholdRatio: 0.32 },
-          { walkMin: 10, households: 3500, avgPriceIndex: 1.0, childHouseholdRatio: 0.28 },
+          { walkMin: 5, households: 1200, avgPriceIndex: 1.1, childHouseholdRatio: 0.32, directionEntranceId: 'ent-apt' },
+          { walkMin: 10, households: 3500, avgPriceIndex: 1.0, childHouseholdRatio: 0.28, directionEntranceId: 'ent-apt' },
           { walkMin: 15, households: 6000, avgPriceIndex: 0.95, childHouseholdRatio: 0.24 },
         ],
       },

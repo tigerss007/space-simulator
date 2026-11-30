@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Line } from '@react-three/drei'
 import * as THREE from 'three'
 import { useStore, floorsByLevel } from '../store'
@@ -7,6 +7,7 @@ import { effectiveUnits } from '../model/scenario'
 import type { Floor, Project, Unit, Vec2 } from '../model/types'
 import { heatColor, normalize, nodeValue, valueRange } from './heat'
 import { useUnitColor } from './useUnitColor'
+import { playback } from '../sim/playback'
 import { ENTRANCE_COLORS, FLOOR_COLORS, VERTICAL_COLORS } from './colors'
 
 // 평면 (x, y) → 3D (x, 높이, -y)
@@ -84,15 +85,64 @@ function UnitMesh({ unit, y, height, color }: { unit: Unit; y: number; height: n
   )
 }
 
+// 가상 보행자: 시뮬레이션 경로를 따라 움직이는 점들
+function Agents() {
+  const sim = useStore((s) => s.sim)
+  const show = useStore((s) => s.showAgents)
+  const { sorted, yOf, shown } = useFloorLayout()
+  const ref = useRef<THREE.InstancedMesh>(null)
+  const tmp = useMemo(() => new THREE.Object3D(), [])
+  const count = sim?.tracks.length ?? 0
+  const geo = useMemo(() => new THREE.SphereGeometry(0.55, 10, 8), [])
+
+  useFrame((_, dt) => {
+    const mesh = ref.current
+    if (!mesh || !sim || !show) return
+    const st = useStore.getState()
+    if (st.playing && sim.duration > 0) {
+      playback.time += Math.min(dt, 0.1) * st.playSpeed
+      if (playback.time > sim.duration + 5) playback.time = 0
+    }
+    const T = playback.time
+    const floorOrder = sim.floorIds
+    for (let i = 0; i < sim.tracks.length; i++) {
+      const tr = sim.tracks[i]
+      const local = T - tr.t0
+      if (local < 0 || local > tr.dur) { tmp.scale.setScalar(0); tmp.updateMatrix(); mesh.setMatrixAt(i, tmp.matrix); continue }
+      // 현재 구간 찾기 (이진 탐색)
+      let lo = 0, hi = tr.t.length - 1
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tr.t[mid] <= local) lo = mid; else hi = mid }
+      const span = tr.t[hi] - tr.t[lo]
+      const f = span > 1e-6 ? (local - tr.t[lo]) / span : 0
+      const fa = floorOrder[tr.f[lo]], fb = floorOrder[tr.f[hi]]
+      if (!shown[fa] && !shown[fb]) { tmp.scale.setScalar(0); tmp.updateMatrix(); mesh.setMatrixAt(i, tmp.matrix); continue }
+      const ya = (yOf[fa] ?? 0) + 1, yb = (yOf[fb] ?? 0) + 1
+      tmp.position.set(tr.x[lo] + (tr.x[hi] - tr.x[lo]) * f, ya + (yb - ya) * f, -(tr.y[lo] + (tr.y[hi] - tr.y[lo]) * f))
+      tmp.scale.setScalar(1)
+      tmp.updateMatrix()
+      mesh.setMatrixAt(i, tmp.matrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  })
+  void sorted
+  if (!sim || !show || !count) return null
+  return (
+    <instancedMesh key={`${sim.seed}-${count}-${sim.agents}`} ref={ref} args={[geo, undefined, count]} frustumCulled={false}>
+      <meshStandardMaterial color="#e4572e" emissive="#e4572e" emissiveIntensity={0.35} />
+    </instancedMesh>
+  )
+}
+
 function Scene() {
   const project = useStore((s) => s.project)
   const scenarioId = useStore((s) => s.scenarioId)
   const analysis = useStore((s) => s.analysis)
   const metric = useStore((s) => s.viewMetric)
   const radiusKey = useStore((s) => s.radiusKey)
+  const sim = useStore((s) => s.sim)
   const { sorted, yOf, shown } = useFloorLayout()
   const heatMetric = metric && metric !== 'grade' ? metric : null
-  const heat = analysis && heatMetric ? { a: analysis, m: heatMetric, range: valueRange(analysis, heatMetric, radiusKey) } : null
+  const heat = analysis && heatMetric ? { a: analysis, m: heatMetric, range: valueRange(analysis, heatMetric, radiusKey, sim) } : null
   const units = useMemo(() => effectiveUnits(project, scenarioId), [project, scenarioId])
   const colorOf = useUnitColor()
 
@@ -121,7 +171,7 @@ function Scene() {
       {heat &&
         heat.a.nodes.map((n) => {
           if (!shown[n.floorId]) return null
-          const v = nodeValue(n, heat.m, radiusKey)
+          const v = nodeValue(n, heat.m, radiusKey, sim)
           if (v === null) return null
           const ang = Math.atan2(n.b[1] - n.a[1], n.b[0] - n.a[0])
           return (
@@ -137,6 +187,8 @@ function Scene() {
           <Line key={c.id} points={c.points.map((p) => p3(p, yOf[c.floorId] + 0.1))} color="#1d2433" lineWidth={3} />
         ) : null,
       )}
+
+      <Agents />
 
       {project.entrances.map((e) =>
         shown[e.floorId] ? (
