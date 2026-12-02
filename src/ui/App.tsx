@@ -13,6 +13,8 @@ import { FloorManager } from './FloorManager'
 import { ExternalPanel } from './ExternalPanel'
 import { SimPanel } from './SimPanel'
 import { PlaybackBar } from './PlaybackBar'
+import { LayoutPanel } from './LayoutPanel'
+import { ComparePanel } from './ComparePanel'
 import { NewProjectDialog } from './NewProjectDialog'
 import { ScorePanel } from './ScorePanel'
 import { GradeTable } from './GradeTable'
@@ -155,7 +157,7 @@ function LeftPanel() {
 function RightPanel() {
   const selection = useStore((s) => s.selection)
   const centerMode = useStore((s) => s.centerMode)
-  const [tab, setTab] = useState<'info' | 'edit' | 'vertical' | 'external' | 'sim' | 'settings' | 'score'>('info')
+  const [tab, setTab] = useState<'info' | 'edit' | 'vertical' | 'external' | 'sim' | 'layout' | 'settings' | 'score'>('info')
   // 2D에서 요소를 선택하면 '편집' 탭으로 이동
   useEffect(() => { if (selection && centerMode !== '3d') setTab('edit') }, [selection, centerMode])
   return (
@@ -166,6 +168,7 @@ function RightPanel() {
         <button className={tab === 'vertical' ? 'on' : ''} onClick={() => setTab('vertical')}>수직동선</button>
         <button className={tab === 'external' ? 'on' : ''} onClick={() => setTab('external')}>외부 요인</button>
         <button className={tab === 'sim' ? 'on' : ''} onClick={() => setTab('sim')}>시뮬레이션</button>
+        <button className={tab === 'layout' ? 'on' : ''} onClick={() => setTab('layout')}>배치 추천</button>
         <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>분석 설정</button>
         <button className={tab === 'score' ? 'on' : ''} onClick={() => setTab('score')}>점수·등급</button>
       </div>
@@ -174,6 +177,7 @@ function RightPanel() {
       {tab === 'vertical' && <VerticalEditor />}
       {tab === 'external' && <ExternalPanel />}
       {tab === 'sim' && <SimPanel />}
+      {tab === 'layout' && <LayoutPanel />}
       {tab === 'settings' && <SettingsEditor />}
       {tab === 'score' && <ScorePanel />}
     </aside>
@@ -249,7 +253,7 @@ function ResultPanel() {
   const project = useStore((s) => s.project)
   const scenarioId = useStore((s) => s.scenarioId)
   const analysis = useStore((s) => s.analysis)
-  const [tab, setTab] = useState<'grades' | 'chart' | 'units' | 'floors'>('grades')
+  const [tab, setTab] = useState<'grades' | 'chart' | 'compare' | 'units' | 'floors'>('grades')
   const rows = useMemo(() => {
     const units = effectiveUnits(project, scenarioId)
     return floorsByLevel(project).reverse().map((f) => {
@@ -268,9 +272,9 @@ function ResultPanel() {
       <div className="tabs inline-tabs">
         <button className={tab === 'grades' ? 'on' : ''} onClick={() => setTab('grades')}>호실 등급표</button>
         <button className={tab === 'chart' ? 'on' : ''} onClick={() => setTab('chart')}>층별 등급 분포</button>
+        <button className={tab === 'compare' ? 'on' : ''} onClick={() => setTab('compare')}>배치안 비교</button>
         <button className={tab === 'units' ? 'on' : ''} onClick={() => setTab('units')}>분석 지표</button>
         <button className={tab === 'floors' ? 'on' : ''} onClick={() => setTab('floors')}>층별 요약</button>
-        <span className="dim">배치안 비교는 이후 단계에서 추가됩니다</span>
       </div>
       {warnings.length > 0 && (
         <ul className="warnings">
@@ -279,6 +283,7 @@ function ResultPanel() {
       )}
       {tab === 'grades' && <GradeTable />}
       {tab === 'chart' && <GradeChart />}
+      {tab === 'compare' && <ComparePanel />}
       {tab === 'units' && <UnitTable />}
       {tab === 'floors' && (
         <table>

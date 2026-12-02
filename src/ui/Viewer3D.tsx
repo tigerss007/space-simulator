@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { useStore, floorsByLevel } from '../store'
 import { effectiveUnits } from '../model/scenario'
 import type { Floor, Project, Unit, Vec2 } from '../model/types'
-import { heatColor, normalize, nodeValue, valueRange } from './heat'
+import { heatColor, heatOf, normalize, nodeValue, valueRange } from './heat'
 import { useUnitColor } from './useUnitColor'
 import { playback } from '../sim/playback'
 import { ENTRANCE_COLORS, FLOOR_COLORS, VERTICAL_COLORS } from './colors'
@@ -141,7 +141,7 @@ function Scene() {
   const radiusKey = useStore((s) => s.radiusKey)
   const sim = useStore((s) => s.sim)
   const { sorted, yOf, shown } = useFloorLayout()
-  const heatMetric = metric && metric !== 'grade' ? metric : null
+  const heatMetric = heatOf(metric)
   const heat = analysis && heatMetric ? { a: analysis, m: heatMetric, range: valueRange(analysis, heatMetric, radiusKey, sim) } : null
   const units = useMemo(() => effectiveUnits(project, scenarioId), [project, scenarioId])
   const colorOf = useUnitColor()
