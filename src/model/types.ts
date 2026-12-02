@@ -113,6 +113,18 @@ export interface ExternalFactors {
   }[]
 }
 
+// ---- 배치 추천 ----
+export type PlaceKind = 'anchor' | 'impulse' | 'retail' | 'purpose' // 앵커 / 충동형 / 일반 리테일 / 목적형
+export interface PlaceWeights {
+  depth: number // 출입구에서 깊을수록 (+) / 얕을수록 (−)
+  nach: number // 선택도(통과 동선)
+  nain: number // 통합도
+  visibility: number // 가시성
+  floor: number // 층 보정(유리한 층)
+  elevator: number // 엘리베이터 접근성
+  area: number // 면적
+}
+
 // ---- 설정 (모든 조절 변수) ----
 export interface Settings {
   vertical: {
@@ -148,6 +160,14 @@ export interface Settings {
     traffic: number
     floorBonus: number
     frontage: number
+  }
+  layout: {
+    mdMix: Record<string, number> // 업종별 목표 면적 비율(%) — 합계가 100이 아니어도 비율로 환산
+    categoryKind: Record<string, PlaceKind> // 업종별 자리 성격
+    kindWeights: Record<PlaceKind, PlaceWeights> // 성격별 요구조건(지표 가중치)
+    objective: 'balance' | 'upper' | 'rent' // 추천 순위 기준: 층별 통행 균형 / 상층부 통행 비중 / 월 임대료 합계
+    candidateAgents: number // 후보 평가용 시뮬레이션 보행자 수
+    saveTop: number // 추천 결과로 저장할 배치안 수
   }
   floorAdjust: Record<string, number> // 층 보정값(층 id → 값). 높을수록 유리한 층
   grade: { sMax: number; aMax: number; bMax: number } // 상위 백분율 경계 (10, 35, 70)

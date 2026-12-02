@@ -6,6 +6,10 @@ import { runSimulation } from './sim/client'
 import type { SimResult } from './sim/simulate'
 import { effectiveUnits } from './model/scenario'
 import { playback } from './sim/playback'
+import { runCompare as runCompareJob, runRecommend as runRecommendJob } from './layout/client'
+import type { RecommendResult, Candidate } from './layout/recommend'
+import type { ScenarioSummary } from './layout/summary'
+import { uid } from './editor/ops'
 import { emptyHistory, pushHistory, redo as redoH, undo as undoH, type History } from './editor/history'
 import { normalizeProject, type Selection } from './editor/ops'
 import { createSampleProject } from './model/sample'
@@ -14,7 +18,7 @@ import { loadFromLocal, saveToLocal } from './model/storage'
 export type LayoutMode = 'all' | 'explode' | 'single' // 전체 / 층 분리 / 한 층만
 export type CenterMode = '3d' | '2d' | 'split' // 가운데 화면: 3D / 2D 편집 / 나란히
 export type ColorMode = 'category' | 'floor' | 'plain' // 업종 / 층 / 단색
-export type ViewMetric = 'nain' | 'nach' | 'depth' | 'visibility' | 'traffic' | 'grade' // 통합도 / 선택도 / 출입구 깊이 / 가시성 / 호실 등급
+export type ViewMetric = 'nain' | 'nach' | 'depth' | 'visibility' | 'traffic' | 'grade' | 'diff' // 통합도 / 선택도 / 출입구 깊이 / 가시성 / 호실 등급
 
 interface State {
   project: Project
@@ -29,6 +33,11 @@ interface State {
   editFloorId: string // 2D 편집 중인 층
   selection: Selection | null
   history: History<Project>
+  compare: ScenarioSummary[] | null
+  compareStatus: 'idle' | 'running' | 'error'
+  compareError: string | null
+  diffPair: [string, string] // 차이 지도에 쓰는 배치안 두 개 ('' = 기본 배치)
+  recommend: { status: 'idle' | 'running' | 'error'; result: RecommendResult | null; error: string | null }
   sim: SimResult | null
   simStatus: 'idle' | 'running' | 'error'
   simError: string | null
@@ -55,6 +64,14 @@ interface State {
   setSingleFloor: (id: string) => void
   setColorMode: (m: ColorMode) => void
   setHoverUnit: (id: string | null) => void
+  runCompare: () => void
+  setDiffPair: (p: [string, string]) => void
+  runRecommend: () => void
+  saveCandidate: (c: Candidate) => string
+  saveCurrentAsScenario: (name: string) => string
+  duplicateScenario: (id: string) => void
+  renameScenario: (id: string, name: string) => void
+  deleteScenario: (id: string) => void
   setPlaying: (v: boolean) => void
   setPlaySpeed: (v: number) => void
   setShowAgents: (v: boolean) => void
@@ -133,6 +150,11 @@ export const useStore = create<State>((set, get) => ({
   editFloorId: defaultSingle(initial),
   selection: null,
   history: emptyHistory<Project>(),
+  compare: null,
+  compareStatus: 'idle',
+  compareError: null,
+  diffPair: ['scn-a', 'scn-b'],
+  recommend: { status: 'idle', result: null, error: null },
   sim: null,
   simStatus: 'idle',
   simError: null,
@@ -170,6 +192,49 @@ export const useStore = create<State>((set, get) => ({
   setSingleFloor: (singleFloorId) => set({ singleFloorId }),
   setColorMode: (colorMode) => set({ colorMode }),
   setHoverUnit: (hoverUnitId) => set({ hoverUnitId }),
+  runCompare: () => {
+    const my = ++cSeq
+    set({ compareStatus: 'running' })
+    runCompareJob(get().project).then(
+      (compare) => { if (my === cSeq) set({ compare, compareStatus: 'idle', compareError: null }) },
+      (e: Error) => { if (my === cSeq) set({ compareStatus: 'error', compareError: e.message }) },
+    )
+  },
+  setDiffPair: (diffPair) => set({ diffPair }),
+  runRecommend: () => {
+    const my = ++rSeq
+    set({ recommend: { status: 'running', result: get().recommend.result, error: null } })
+    runRecommendJob(get().project, get().scenarioId).then(
+      (result) => { if (my === rSeq) set({ recommend: { status: 'idle', result, error: null } }) },
+      (e: Error) => { if (my === rSeq) set({ recommend: { status: 'error', result: null, error: e.message } }) },
+    )
+  },
+  saveCandidate: (c) => {
+    const id = uid('scn')
+    get().commit((p) => ({ ...p, scenarios: [...p.scenarios, { id, name: uniqueName(p, c.name), overrides: { units: c.overrides } }] }))
+    set({ scenarioId: id })
+    return id
+  },
+  saveCurrentAsScenario: (name) => {
+    const id = uid('scn')
+    get().commit((p) => {
+      const units = Object.fromEntries(effectiveUnits(p, get().scenarioId).map((u) => [u.id, { category: u.category, isAnchor: u.isAnchor }]))
+      return { ...p, scenarios: [...p.scenarios, { id, name: uniqueName(p, name), overrides: { units } }] }
+    })
+    set({ scenarioId: id })
+    return id
+  },
+  duplicateScenario: (id) =>
+    get().commit((p) => {
+      const sc = p.scenarios.find((x) => x.id === id)
+      return sc ? { ...p, scenarios: [...p.scenarios, { ...JSON.parse(JSON.stringify(sc)), id: uid('scn'), name: uniqueName(p, `${sc.name} 복사`) }] } : p
+    }),
+  renameScenario: (id, name) =>
+    get().commit((p) => ({ ...p, scenarios: p.scenarios.map((x) => (x.id === id ? { ...x, name: name.trim() || x.name } : x)) })),
+  deleteScenario: (id) => {
+    get().commit((p) => ({ ...p, scenarios: p.scenarios.filter((x) => x.id !== id) }))
+    if (get().scenarioId === id) set({ scenarioId: null })
+  },
   setPlaying: (playing) => set({ playing }),
   setPlaySpeed: (playSpeed) => set({ playSpeed }),
   setShowAgents: (showAgents) => set({ showAgents }),
@@ -214,6 +279,14 @@ export const useStore = create<State>((set, get) => ({
   setShowNew: (showNew) => set({ showNew }),
   setNotice: (notice) => set({ notice }),
 }))
+
+let cSeq = 0
+let rSeq = 0
+function uniqueName(p: Project, base: string): string {
+  let name = base, n = 2
+  while (p.scenarios.some((s) => s.name === name)) name = `${base} ${n++}`
+  return name
+}
 
 // 층이 추가·삭제되면 층 표시 상태와 선택된 층을 맞춘다.
 useStore.subscribe((s, prev) => {

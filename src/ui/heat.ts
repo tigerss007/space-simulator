@@ -2,7 +2,8 @@ import type { AnalysisResult, NodeResult, UnitResult } from '../engine/analyze'
 import type { SimResult } from '../sim/simulate'
 import type { ViewMetric } from '../store'
 
-export type HeatMetric = Exclude<ViewMetric, 'grade'>
+export type HeatMetric = Exclude<ViewMetric, 'grade' | 'diff'>
+export const heatOf = (m: ViewMetric | null): HeatMetric | null => (m && m !== 'grade' && m !== 'diff' ? m : null)
 
 export const METRIC_LABEL: Record<HeatMetric, string> = {
   nain: '통합도 (NAIN)',
@@ -68,3 +69,13 @@ export function normalize(v: number, range: [number, number], m: HeatMetric): nu
 }
 
 export const fmt = (v: number | null | undefined, d = 2) => (v === null || v === undefined || !Number.isFinite(v) ? '-' : v.toFixed(d))
+
+// 차이 지도용 색: 파랑(−) → 연회색(0) → 빨강(+)
+export function divergeColor(t: number): string {
+  const x = Math.max(-1, Math.min(1, t))
+  const mid = [236, 239, 243], blue = [44, 95, 168], red = [193, 39, 45]
+  const end = x < 0 ? blue : red
+  const f = Math.abs(x)
+  const c = mid.map((v, k) => Math.round(v + (end[k] - v) * f))
+  return `rgb(${c[0]},${c[1]},${c[2]})`
+}

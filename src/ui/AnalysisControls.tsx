@@ -3,7 +3,7 @@ import type { HeatMetric } from './heat'
 import { GRADES } from '../scoring/score'
 import { GRADE_COLORS } from './colors'
 import { useScoring } from './useScoring'
-import { HEAT_GRADIENT, METRIC_HELP, METRIC_LABEL, RADIUS_LABEL, fmt, valueRange } from './heat'
+import { heatOf, HEAT_GRADIENT, METRIC_HELP, METRIC_LABEL, RADIUS_LABEL, fmt, valueRange } from './heat'
 
 const METRICS: HeatMetric[] = ['nain', 'nach', 'depth', 'visibility', 'traffic']
 
@@ -16,9 +16,14 @@ export function AnalysisControls() {
   const err = useStore((s) => s.analysisError)
   const rk = useStore((s) => s.radiusKey)
   const sim = useStore((s) => s.sim)
+  const scenarios = useStore((s) => s.project.scenarios)
+  const compare = useStore((s) => s.compare)
+  const diffPair = useStore((s) => s.diffPair)
+  const setDiffPair = useStore((s) => s.setDiffPair)
+  const runCompare = useStore((s) => s.runCompare)
   const setRk = useStore((s) => s.setRadiusKey)
   const scoring = useScoring()
-  const hm: HeatMetric | null = metric && metric !== 'grade' ? metric : null
+  const hm: HeatMetric | null = heatOf(metric)
   const usesRadius = hm === 'nain' || hm === 'nach'
   const range = analysis && hm ? valueRange(analysis, hm, rk, sim) : null
 
@@ -32,9 +37,29 @@ export function AnalysisControls() {
             {METRIC_LABEL[m]}
           </button>
         ))}
+        <button
+          className={metric === 'diff' ? 'on' : ''} disabled={!analysis || scenarios.length < 1}
+          title="두 배치안의 호실 점수 차이를 3D에 칠합니다"
+          onClick={() => { setMetric('diff'); if (!compare) runCompare() }}
+        >배치안 차이</button>
         <button className={metric === 'grade' ? 'on' : ''} disabled={!analysis} onClick={() => setMetric('grade')}>호실 등급</button>
       </div>
       {err && <p className="hint err">분석 오류: {err}</p>}
+      {metric === 'diff' && (
+        <>
+          <p className="hint">두 배치안의 호실 점수 차이입니다. <b>빨강 = 오른쪽 배치안이 더 유리</b>, 파랑 = 왼쪽 배치안이 더 유리.</p>
+          {[0, 1].map((i) => (
+            <select key={i} style={{ width: '100%', marginBottom: 4 }} value={diffPair[i]} aria-label={i === 0 ? '비교 기준 배치안' : '비교 대상 배치안'}
+              onChange={(e) => setDiffPair(i === 0 ? [e.target.value, diffPair[1]] : [diffPair[0], e.target.value])}>
+              <option value="">(기본 배치)</option>
+              {scenarios.map((sc) => <option key={sc.id} value={sc.id}>{sc.name}</option>)}
+            </select>
+          ))}
+          <div className="heatbar" style={{ background: 'linear-gradient(to right, #2c5fa8, #eceff3, #c1272d)' }} />
+          <div className="heatlabels"><span>왼쪽 유리</span><span>차이 없음</span><span>오른쪽 유리</span></div>
+          {!compare && <p className="hint">비교 계산 중…</p>}
+        </>
+      )}
       {metric === 'grade' && scoring && (
         <>
           <p className="hint">점수 순위(상위 백분율)로 등급을 매깁니다. 진할수록 상위 등급입니다.</p>
