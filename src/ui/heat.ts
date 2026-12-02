@@ -1,4 +1,5 @@
 import type { AnalysisResult, NodeResult, UnitResult } from '../engine/analyze'
+import type { SimResult } from '../sim/simulate'
 import type { ViewMetric } from '../store'
 
 export type HeatMetric = Exclude<ViewMetric, 'grade'>
@@ -8,22 +9,26 @@ export const METRIC_LABEL: Record<HeatMetric, string> = {
   nach: '선택도 (NACH)',
   depth: '출입구 깊이',
   visibility: '가시성',
+  traffic: '통행량 (시뮬레이션)',
 }
 export const METRIC_HELP: Record<HeatMetric, string> = {
   nain: '값이 클수록 다른 모든 곳에서 접근하기 쉬운 자리',
   nach: '값이 클수록 지나다니는 길목에 있는 자리',
   depth: '값이 작을수록 주출입구에서 가까운 자리 (붉을수록 유리)',
   visibility: '문 앞에서 보이는 면적(㎡). 클수록 눈에 잘 띔',
+  traffic: '가상 보행자가 지나간 횟수. 붉을수록 사람이 많이 지나는 자리',
 }
 export const RADIUS_LABEL = (k: string) => (k === 'n' ? '전체(각도 n)' : `${k}m 이내`)
 
-export function nodeValue(n: NodeResult, m: HeatMetric, rk: string): number | null {
+export function nodeValue(n: NodeResult, m: HeatMetric, rk: string, sim: SimResult | null = null): number | null {
+  if (m === 'traffic') return sim && sim.agents > 0 ? (sim.nodeTraffic[n.id] ?? null) : null
   if (m === 'depth') return n.depth
   if (m === 'visibility') return null
   const s = n.metrics[rk]
   return s ? (m === 'nain' ? s.nain : s.nach) : null
 }
-export function unitValue(u: UnitResult, m: HeatMetric, rk: string): number | null {
+export function unitValue(u: UnitResult, m: HeatMetric, rk: string, sim: SimResult | null = null): number | null {
+  if (m === 'traffic') return sim && sim.agents > 0 ? (sim.unitTraffic[u.unitId]?.passes ?? null) : null
   if (m === 'depth') return u.entranceDepth
   if (m === 'visibility') return u.visibility
   if (u.nodeId === null) return null
@@ -31,10 +36,10 @@ export function unitValue(u: UnitResult, m: HeatMetric, rk: string): number | nu
   return s ? (m === 'nain' ? s.nain : s.nach) : null
 }
 
-export function valueRange(a: AnalysisResult, m: HeatMetric, rk: string): [number, number] {
+export function valueRange(a: AnalysisResult, m: HeatMetric, rk: string, sim: SimResult | null = null): [number, number] {
   const vals = [
-    ...a.nodes.map((n) => nodeValue(n, m, rk)),
-    ...a.units.map((u) => unitValue(u, m, rk)),
+    ...a.nodes.map((n) => nodeValue(n, m, rk, sim)),
+    ...a.units.map((u) => unitValue(u, m, rk, sim)),
   ].filter((v): v is number => v !== null && Number.isFinite(v))
   if (!vals.length) return [0, 1]
   return [Math.min(...vals), Math.max(...vals)]

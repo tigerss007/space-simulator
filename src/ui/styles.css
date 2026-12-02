@@ -114,3 +114,14 @@ h4 { font-size: 12px; margin: 12px 0 4px; }
 .edbar .seg { flex-wrap: wrap; }
 .edbar button, .edbar select { white-space: nowrap; }
 .edbar .seg button { margin-left: 0; border-radius: 6px; margin-right: 3px; }
+
+.playbar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: rgba(255,255,255,.93); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 12px; z-index: 2; }
+.playbar button { font-size: 12px; padding: 3px 8px; }
+.inflow { display: grid; gap: 8px; }
+.inrow .inname { font-size: 12px; }
+.inbar { height: 8px; background: #e8ecf2; border-radius: 4px; overflow: hidden; margin: 2px 0; }
+.inbar span { display: block; height: 100%; background: #2171b5; }
+.inkinds { font-size: 11px; }
+details { margin: 10px 0; font-size: 12px; } summary { cursor: pointer; font-weight: 700; }
+.vcard select, .vcard input { font-size: 12px; }
+.vcard legend button, h4 button { font-size: 11px; padding: 0 6px; margin-left: 4px; }

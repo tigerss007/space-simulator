@@ -40,7 +40,7 @@ export function ScorePanel() {
               onChange={(e) => set((s) => ({ ...s, weights: { ...s.weights, [k]: +e.target.value } }))}
             />
             <span className="wv">{S.weights[k].toFixed(2)}</span>
-            {unused && <span className="dim wn">아직 반영되지 않음 (이후 단계에서 계산)</span>}
+            {unused && <span className="dim wn">아직 반영되지 않음 (시뮬레이션 결과를 기다리는 중)</span>}
           </label>
         )
       })}

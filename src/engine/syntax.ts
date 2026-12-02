@@ -13,7 +13,7 @@ import type { Graph, Link } from './graph'
 const EPS = 1e-9
 export const linkCost = (l: Link, metricWeight: number) => l.angular + metricWeight * l.metric
 
-class MinHeap {
+export class MinHeap {
   private k: number[] = []
   private v: number[] = []
   get size() { return this.k.length }

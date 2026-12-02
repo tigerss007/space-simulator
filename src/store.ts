@@ -2,6 +2,10 @@ import { create } from 'zustand'
 import type { Project, Settings, Vertical } from './model/types'
 import type { AnalysisResult } from './engine/analyze'
 import { runAnalysis } from './engine/client'
+import { runSimulation } from './sim/client'
+import type { SimResult } from './sim/simulate'
+import { effectiveUnits } from './model/scenario'
+import { playback } from './sim/playback'
 import { emptyHistory, pushHistory, redo as redoH, undo as undoH, type History } from './editor/history'
 import { normalizeProject, type Selection } from './editor/ops'
 import { createSampleProject } from './model/sample'
@@ -10,7 +14,7 @@ import { loadFromLocal, saveToLocal } from './model/storage'
 export type LayoutMode = 'all' | 'explode' | 'single' // 전체 / 층 분리 / 한 층만
 export type CenterMode = '3d' | '2d' | 'split' // 가운데 화면: 3D / 2D 편집 / 나란히
 export type ColorMode = 'category' | 'floor' | 'plain' // 업종 / 층 / 단색
-export type ViewMetric = 'nain' | 'nach' | 'depth' | 'visibility' | 'grade' // 통합도 / 선택도 / 출입구 깊이 / 가시성 / 호실 등급
+export type ViewMetric = 'nain' | 'nach' | 'depth' | 'visibility' | 'traffic' | 'grade' // 통합도 / 선택도 / 출입구 깊이 / 가시성 / 호실 등급
 
 interface State {
   project: Project
@@ -25,6 +29,12 @@ interface State {
   editFloorId: string // 2D 편집 중인 층
   selection: Selection | null
   history: History<Project>
+  sim: SimResult | null
+  simStatus: 'idle' | 'running' | 'error'
+  simError: string | null
+  playing: boolean
+  playSpeed: number
+  showAgents: boolean
   analysis: AnalysisResult | null
   analysisStatus: 'idle' | 'running' | 'error'
   analysisError: string | null
@@ -45,6 +55,10 @@ interface State {
   setSingleFloor: (id: string) => void
   setColorMode: (m: ColorMode) => void
   setHoverUnit: (id: string | null) => void
+  setPlaying: (v: boolean) => void
+  setPlaySpeed: (v: number) => void
+  setShowAgents: (v: boolean) => void
+  resetPlayback: () => void
   setCenterMode: (m: CenterMode) => void
   setEditFloor: (id: string) => void
   select: (s: Selection | null) => void
@@ -58,6 +72,7 @@ interface State {
   setRadiusKey: (k: string) => void
   updateVertical: (id: string, fn: (v: Vertical) => Vertical) => void
   updateSettings: (fn: (s: Settings) => Settings) => void
+  updateExternal: (fn: (e: Project['external']) => Project['external']) => void
   setShowGuide: (v: boolean) => void
   setShowNew: (v: boolean) => void
   setNotice: (n: State['notice']) => void
@@ -118,6 +133,12 @@ export const useStore = create<State>((set, get) => ({
   editFloorId: defaultSingle(initial),
   selection: null,
   history: emptyHistory<Project>(),
+  sim: null,
+  simStatus: 'idle',
+  simError: null,
+  playing: true,
+  playSpeed: 2,
+  showAgents: true,
   analysis: null,
   analysisStatus: 'idle',
   analysisError: null,
@@ -149,6 +170,10 @@ export const useStore = create<State>((set, get) => ({
   setSingleFloor: (singleFloorId) => set({ singleFloorId }),
   setColorMode: (colorMode) => set({ colorMode }),
   setHoverUnit: (hoverUnitId) => set({ hoverUnitId }),
+  setPlaying: (playing) => set({ playing }),
+  setPlaySpeed: (playSpeed) => set({ playSpeed }),
+  setShowAgents: (showAgents) => set({ showAgents }),
+  resetPlayback: () => { playback.time = 0 },
   setCenterMode: (centerMode) => set({ centerMode }),
   setEditFloor: (editFloorId) => set({ editFloorId, selection: null }),
   select: (selection) => set({ selection }),
@@ -184,6 +209,7 @@ export const useStore = create<State>((set, get) => ({
   updateVertical: (id, fn) =>
     set((s) => ({ project: { ...s.project, verticals: s.project.verticals.map((v) => (v.id === id ? fn(v) : v)) } })),
   updateSettings: (fn) => set((s) => ({ project: { ...s.project, settings: fn(s.project.settings) } })),
+  updateExternal: (fn) => set((s) => ({ project: { ...s.project, external: fn(s.project.external) } })),
   setShowGuide: (showGuide) => set({ showGuide }),
   setShowNew: (showNew) => set({ showNew }),
   setNotice: (notice) => set({ notice }),
@@ -236,6 +262,31 @@ useStore.subscribe((s, prev) => {
   const a = analysisInputs(s.project), b = analysisInputs(prev.project)
   if (a.some((x, i) => x !== b[i])) scheduleAnalysis()
 })
+// 시뮬레이션: 건물·외부 요인·시뮬레이션 설정·배치안이 바뀌면 다시 돌린다 (같은 seed면 같은 결과).
+const simInputs = (s: State) => {
+  const p = s.project
+  return [p.floors, p.units, p.corridors, p.unitDoors, p.entrances, p.verticals, p.external, p.scenarios,
+    p.settings.vertical, p.settings.analysis, p.settings.external, p.settings.simulation, s.scenarioId]
+}
+let sTimer: ReturnType<typeof setTimeout> | undefined
+let sSeq = 0
+function scheduleSim(delay = 300) {
+  clearTimeout(sTimer)
+  useStore.setState({ simStatus: 'running' })
+  sTimer = setTimeout(() => {
+    const my = ++sSeq
+    const { project, scenarioId } = useStore.getState()
+    runSimulation(project, effectiveUnits(project, scenarioId)).then(
+      (sim) => { if (my === sSeq) useStore.setState({ sim, simStatus: 'idle', simError: null }) },
+      (e: Error) => { if (my === sSeq) useStore.setState({ simStatus: 'error', simError: e.message }) },
+    )
+  }, delay)
+}
+useStore.subscribe((s, prev) => {
+  const a = simInputs(s), b = simInputs(prev)
+  if (a.some((x, i) => x !== b[i])) scheduleSim()
+})
 scheduleAnalysis(0)
+scheduleSim(0)
 
 export const floorsByLevel = sortedFloors
